@@ -10,6 +10,7 @@ import os
 import json
 import time
 import pandas as pd
+import numpy as np
 
 from functools import wraps
 from typing import Any
@@ -73,6 +74,12 @@ class MUnitQuestAlgorithmChallengeOrchestrator:
         """
         Aggregates to individual metrics to global score for leaderboard export
         """
+        # if not a single prediction is found
+        if not len(self.results) > 0:
+            return {
+                "score": 0.0,
+                "f1_mean": 0.0
+            }
         # pandas is a nice option as it handles missing data automatically
         # filenames will be index, that's why mean works
         metric_df: pd.DataFrame = pd.DataFrame.from_dict(self.results, orient="index")
@@ -97,6 +104,11 @@ class MUnitQuestAlgorithmChallengeOrchestrator:
             data (dict): data to save
             path (str): path to write data to
         """
+        # clear for export
+        data = {
+            key: value if np.isfinite(value) else None
+            for key, value in data.items()
+        }
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=4)
     
@@ -369,6 +381,18 @@ class MUnitQuestAlgorithmChallengeOrchestrator:
             self._pretty_print(metrics)
         
         print("------ Universal Results ------")
+
+        # check if at least one prediction scored
+        if not len(self.results) > 0:
+            self.errors.append(
+                ValidationItem(
+                    code="NO_PREDICTIONS_FOUND",
+                    location=recording,
+                    issueMessage="No Predictions found - check submissions format! (predictions must be in root of zip-Archive)",
+                    severity="error"
+                ).itemize()
+            )
+
         print(f"Submission status: {'VALID' if self.valid else 'INVALID'}")
         if not self.valid:
             print(f"Number of errors: {len(self.errors)}\n")
